@@ -219,21 +219,24 @@ def vendor_tree(super_dev):
     merge holds an inconsistent vendor_a that fsck.erofs rejects; the recovery image does not.
     """
     rel = '/var/tmp/ruby-vendor'
+    cache = '/var/cache/ruby-vendor/vendor_a.img'   # kept: the firmware installers reuse it (tools/ruby_vendor.sh)
     work = TARGET / rel.lstrip('/')
 
-    def extract():
-        chroot('fsck.erofs', f'--extract={rel}/vendor', '--no-preserve', f'{rel}/vendor_a.img')
+    def extract(image):
+        chroot('fsck.erofs', f'--extract={rel}/vendor', '--no-preserve', image)
         return f'{rel}/vendor'
 
     shutil.rmtree(work, ignore_errors=True); work.mkdir(parents=True)
     try:
         chroot('lpunpack', '-p', 'vendor_a', str(super_dev), rel)
-        return extract()
+        return extract(f'{rel}/vendor_a.img')
     except subprocess.CalledProcessError:
         print('This laptop\'s vendor_a is unusable (unmerged Android update); fetching it from Google\'s recovery image.')
     shutil.rmtree(work); work.mkdir(parents=True)
-    run([sys.executable, '-I', ROOT / 'tools/fetch_ruby_vendor.py', '--output', work / 'vendor_a.img'])
-    return extract()
+    image = TARGET / cache.lstrip('/')
+    run([sys.executable, '-I', ROOT / 'tools/fetch_ruby_vendor.py', '--output', image.with_name(image.name + '.part')])
+    image.with_name(image.name + '.part').replace(image)
+    return extract(cache)
 
 
 def ishtp_module(release):

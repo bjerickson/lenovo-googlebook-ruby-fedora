@@ -12,30 +12,8 @@ for tool in lpunpack fsck.erofs; do
     command -v $tool >/dev/null || { echo "Missing $tool: dnf install android-tools erofs-utils" >&2; exit 1; }
 done
 
-# VENDOR_DIR: an already-extracted vendor_a tree (e.g. from Google's recovery image via
-# tools/fetch_ruby_vendor.py, when this laptop's own super holds an unmerged update).
-if [ -n "${VENDOR_DIR:-}" ]; then
-    vendor=$VENDOR_DIR
-else
-    super=$(lsblk -rno PATH,PARTLABEL | awk '$2 == "super" {print $1}')
-    [ -b "$super" ] || { echo 'Factory super partition not found' >&2; exit 1; }
-    work=$(mktemp -d -p /var/tmp)
-    trap 'rm -rf "$work"' EXIT
-    lpunpack -p vendor_a "$super" "$work"
-    mkdir "$work/vendor"
-    if ! fsck.erofs --extract="$work/vendor" --no-preserve "$work/vendor_a.img" >/dev/null 2>&1; then
-        # A super left mid-way through a virtual A/B merge holds an inconsistent vendor_a.
-        echo "This laptop's vendor_a is unusable (unmerged Android update); fetching it from Google's recovery image (~5.5 GB download)."
-        rm -rf "$work/vendor" "$work/vendor_a.img"
-        # vendor_a is 369 MiB; room for the image and its extracted tree.
-        free=$(df -Pk "$work" | awk 'NR == 2 {print $4}')
-        [ "$free" -ge 1048576 ] || { echo "Need 1 GiB free in /var/tmp; $((free / 1024)) MiB available" >&2; exit 1; }
-        mkdir "$work/vendor"
-        python3 -I "$here/fetch_ruby_vendor.py" --output "$work/vendor_a.img"
-        fsck.erofs --extract="$work/vendor" --no-preserve "$work/vendor_a.img" >/dev/null
-    fi
-    vendor=$work/vendor
-fi
+# vendor_a tree: VENDOR_DIR, a kept download, this laptop's super, or Google's recovery image.
+. "$here/ruby_vendor.sh"
 for f in tas2563RCA4.bin tas2563_coef.bin; do
     [ -s "$vendor/firmware/$f" ] || { echo "Factory image lacks $f" >&2; exit 1; }
     install -Dm644 "$vendor/firmware/$f" "/usr/lib/firmware/updates/$f"
