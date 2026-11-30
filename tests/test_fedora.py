@@ -65,6 +65,14 @@ class KernelUpdateTests(unittest.TestCase):
         self.assertIn('/opt/lapis-kit/tools/kernel_update_fedora.py update', target)
         self.assertNotIn(str(ROOT), target)
 
+    def test_kernel_install_gets_the_layout_its_plugins_need(self):
+        # Fedora's rescue-image plugin runs before the hook and fails without this layout.
+        conf = (ROOT / 'assets/fedora/kernel-install.conf').read_text().splitlines()
+        self.assertEqual([l for l in conf if l and not l.startswith('#')], ['layout=bls'])
+        from tools import update_installed as up
+        self.assertIn(ku.KERNEL_INSTALL_CONF, [dest for _, dest, _ in up.BASE])
+        self.assertEqual(ku.LOADER_ENTRIES, '/boot/loader/entries')
+
     def test_failed_write_restores_every_attempted_region(self):
         with tempfile.TemporaryDirectory() as tmp:
             disk = Path(tmp) / 'disk'

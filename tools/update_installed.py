@@ -6,7 +6,8 @@
 It only updates what this project installed and leaves everything else alone:
   - /opt/lapis-kit, the copy the kernel-update hook runs from (code and assets;
     the built loader and pinned tool sources are kept unless the pins changed)
-  - the kernel-install hook
+  - the kernel-install hook, and the /boot layout Fedora's own kernel-install plugins
+    need to succeed (they run before the hook)
   - DKMS driver sources that changed (coreboot framebuffer, light sensor,
     fingerprint), rebuilt for every installed kernel with headers
   - configuration files that are missing or differ (graphics/audio services,
@@ -24,6 +25,7 @@ import sys
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lapis.common import ROOT, require, run
 from tools.fetch_sources import SOURCES
+from tools.kernel_update_fedora import KERNEL_INSTALL_CONF, LOADER_ENTRIES, old_rescue_images
 
 KIT = Path('/opt/lapis-kit')
 KIT_CONTENT = ('lapis', 'tools', 'assets', 'docs', 'LICENSE', 'NOTICE.md', 'README.md')
@@ -33,6 +35,7 @@ BASE = [
     (A / 'ruby-gpu.service', '/etc/systemd/system/ruby-gpu.service', 0o644),
     (A / 'ruby-audio.conf', '/etc/modprobe.d/ruby-audio.conf', 0o644),
     (A / 'logind/ruby-power-key.conf', '/etc/systemd/logind.conf.d/ruby-power-key.conf', 0o644),
+    (ROOT / 'assets/fedora/kernel-install.conf', KERNEL_INSTALL_CONF, 0o644),
 ]
 # installed by tools/install_ruby_audio.sh (the firmware itself is never touched here)
 AUDIO = [
@@ -192,6 +195,12 @@ def main():
 
 def configuration(notes):
     units = any([install_file(*f) for f in BASE])
+    if not Path(LOADER_ENTRIES).is_dir():
+        Path(LOADER_ENTRIES).mkdir(parents=True)
+        print('  created', LOADER_ENTRIES)
+    for old in old_rescue_images():                 # superseded by /boot/<machine-id>/0-rescue
+        old.unlink()
+        print('  removed', old)
     if Path('/usr/local/libexec/ruby-speaker-calibration').exists():
         units = any([install_file(*f) for f in AUDIO]) or units
     if Path('/etc/modprobe.d/ruby-sensors.conf').exists():

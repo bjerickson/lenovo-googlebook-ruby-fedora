@@ -23,12 +23,20 @@ sudo python3 tools/update_installed.py
 `update_installed.py` only touches what this project installed, and only where it differs from the checkout, so it is safe to run at any time:
 
 - refreshes `/opt/lapis-kit` (code and assets; the built loader and pinned tool sources are kept unless their pins changed);
-- reinstalls the kernel-update hook;
+- reinstalls the kernel-update hook, and the kernel-install layout Fedora's plugins need to succeed before it;
 - rebuilds a DKMS driver (coreboot framebuffer, light sensor, fingerprint) for every installed kernel if its source changed;
 - restores configuration files that are missing or differ: graphics and audio services, modprobe options, the UCM profile, the microphone boost, the speaker-calibration service. Firmware is never touched;
 - reinstalls the glowbar, auto-brightness and power-mode services if you installed them.
 
 It never writes the boot partitions. If the boot initramfs configuration changed, it says so; apply it with `kernel_update_fedora.py update`. It also tells you when to restart your user services and when the fingerprint library needs rebuilding.
+
+### Checking the installation
+
+```sh
+python3 tools/verify_installed.py          # add sudo to include the root-only files
+```
+
+`verify_installed.py` changes nothing. It checks what the installers set up: the kernel-update hook and whether the newest kernel is the one running, the DKMS drivers, graphics, audio firmware and services, the light sensor, and the fingerprint reader, glowbar, auto-brightness, power mode and charge limit if you installed them. Each problem comes with the command that repairs it; the exit status is 1 if anything failed. Optional parts that were never installed are listed, not counted.
 
 ### When something else needs attention
 
@@ -38,7 +46,7 @@ It never writes the boot partitions. If the boot initramfs configuration changed
 
 ## Kernel updates
 
-The firmware boots the kernel in the Android boot partitions (slot A), not `/boot`. The installer adds a kernel-install plugin, `/etc/kernel/install.d/95-ruby-android.install`, so an ordinary `sudo dnf upgrade` that brings a new kernel also:
+The firmware boots the kernel in the Android boot partitions (slot A), not `/boot`. The installer adds a kernel-install plugin, `/etc/kernel/install.d/95-ruby-android.install`. Fedora's own plugins run before it and kernel-install stops at the first one that fails, so the installer also gives them the layout they expect: `/etc/kernel/install.conf.d/ruby.conf` selects the Boot Loader Specification layout and `/boot/loader/entries` exists. They keep `/boot/<machine-id>/<version>/` and a rescue image there; the firmware boots none of it. A kernel's files leave `/boot` when dnf removes that kernel; the rescue image is a single copy that stays. An ordinary `sudo dnf upgrade` that brings a new kernel then also:
 
 1. rebuilds the DKMS modules for it (Fedora's `40-dkms` plugin runs first);
 2. builds the small Ruby initramfs with `/etc/ruby-boot/dracut.conf` (29 MiB budget);
@@ -101,4 +109,4 @@ The root is Btrfs (`@`, `@home`, `@log`, `@pkg`) and `snapper` is installed. A r
 
 - Do not relock the bootloader or leave developer mode: the firmware would refuse the self-signed boot images.
 - Do not install GRUB, shim or systemd-boot, and do not repartition the disk: the firmware boots only the named Android partitions.
-- Do not delete the `super` partition until you no longer need to rerun `install_ruby_audio.sh` or `install_ruby_sensors.sh` (without it they fall back to downloading `vendor_a` from Google's recovery image, about 5.5 GB).
+- Do not delete the `super` partition until you no longer need to rerun `install_ruby_audio.sh` or `install_ruby_sensors.sh` (without it they fall back to downloading `vendor_a` from Google's recovery image, about 5.5 GB). That download happens once: the 369 MiB image is kept in `/var/cache/ruby-vendor/` and reused by later runs; it is safe to delete.

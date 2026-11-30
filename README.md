@@ -58,6 +58,7 @@ The firmware never boots `/boot`; it boots the Android partitions, which the ins
 | `tools/install_fedora_ruby.py`, `tools/fedora.py` | One-shot installer, run from the USB (`--dry-run`, `--backup DIR`) |
 | `tools/kernel_update_fedora.py` | kernel-install hook: build, sign, validate and write new kernels; `rollback`, `status` |
 | `tools/update_installed.py` | After `git pull`: bring the installed system up to date with the checkout |
+| `tools/verify_installed.py` | Read-only check that everything installed is present, current and active; prints the fix for each problem |
 | `tools/fetch_ruby_vendor.py` | Stream Lenovo's `vendor_a` (speaker and sensor firmware) from Google's Ruby recovery image |
 | `tools/install_ruby_audio.sh`, `tools/install_ruby_sensors.sh` | Firmware from `vendor_a`; UCM, DAX, calibration |
 | `tools/install_fingerprint_fedora.sh` | `cros_ec_usb` (DKMS) and libfprint with the `crfpmoc` driver |

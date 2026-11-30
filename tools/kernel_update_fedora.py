@@ -33,6 +33,23 @@ DRACUT_CONF = '/etc/ruby-boot/dracut.conf'
 DRACUT_DIR = Path('/etc/ruby-boot/dracut.conf.d')
 COREBOOT_CONF = 'coreboot-fb.conf'
 HOOK = Path('/etc/kernel/install.d/95-ruby-android.install')
+# What Fedora's own kernel-install plugins need in order to succeed (assets/fedora/kernel-install.conf).
+# They run before HOOK, and kernel-install stops at the first plugin that fails.
+KERNEL_INSTALL_CONF = '/etc/kernel/install.conf.d/ruby.conf'
+LOADER_ENTRIES = '/boot/loader/entries'       # the rescue-image plugin writes here and does not create it
+
+
+def old_rescue_images():
+    """The rescue pair written straight into /boot before the layout above was set up.
+
+    Nothing owns or removes these two (per-kernel files go with their kernel package); the
+    rescue-image plugin now keeps its pair in /boot/<machine-id>/0-rescue instead.
+    """
+    machine = Path('/etc/machine-id').read_text().strip()
+    names = (f'vmlinuz-0-rescue-{machine}', f'initramfs-0-rescue-{machine}.img')
+    return [Path('/boot') / n for n in names if (Path('/boot') / n).is_file()]
+
+
 KEEP_BACKUPS = 2
 HOOK_TEXT = f"""#!/bin/sh
 # Ruby Googlebook: the firmware boots slot A, not /boot. Build, check and write the

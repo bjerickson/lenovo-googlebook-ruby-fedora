@@ -40,6 +40,7 @@ from lapis.common import (ROOT, FEDORA_CHECKSUM_URL, FEDORA_IMAGE_URL, FEDORA_IM
                           FEDORA_INITRAMFS, board, output, read_json, require,
                           run, save_json, sha256, write_all)
 from lapis.gpt import ENTRY, read_gpt, tables
+from tools.kernel_update_fedora import KERNEL_INSTALL_CONF, LOADER_ENTRIES
 from tools.fedora import (PACKAGES, DESKTOPS, XE_OPTIONS, CALIBRATION, put, mask, chroot, verified_image, unpack_rootfs,
                           dnf, kernel_release, check_initramfs)
 
@@ -146,6 +147,10 @@ def install_fedora(args, login_password):
     work.mkdir(parents=True, mode=0o700)
     unpack_rootfs(verified_image(work), work)
     shutil.rmtree(work)
+    # Before the kernel package arrives: its kernel-install run needs the /boot layout
+    # (assets/fedora/kernel-install.conf), or the rescue-image plugin fails and ends the run.
+    put(KERNEL_INSTALL_CONF, (ROOT / 'assets/fedora/kernel-install.conf').read_text())
+    (TARGET / LOADER_ENTRIES.lstrip('/')).mkdir(parents=True, exist_ok=True)
     dnf('upgrade', '--refresh')
     dnf('reinstall', '--skip-unavailable', '*')
     dnf('install', '@core', 'chrony', *PACKAGES, *DESKTOPS[args.desktop])
