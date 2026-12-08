@@ -16,5 +16,7 @@ fi
 for rapl in /sys/class/powercap/intel-rapl:0 /sys/class/powercap/intel-rapl-mmio:0; do
     [ -w "$rapl/constraint_0_power_limit_uw" ] && echo $((watts * 1000000)) > "$rapl/constraint_0_power_limit_uw"
 done
-powerprofilesctl set "$profile" 2>/dev/null || true
+# Over D-Bus: Fedora's tuned-ppd provides the service but not powerprofilesctl.
+busctl --system set-property org.freedesktop.UPower.PowerProfiles /org/freedesktop/UPower/PowerProfiles \
+    org.freedesktop.UPower.PowerProfiles ActiveProfile s "$profile" || profile="$profile (not set)"
 echo "ruby-power-mode: PL1 ${watts} W, profile $profile"
